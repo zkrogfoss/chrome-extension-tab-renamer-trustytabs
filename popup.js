@@ -5,9 +5,11 @@ const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
 // Chrome blocks extensions on its own pages (chrome://, the Web Store).
 const allowed = /^(https?|file):/.test(tab.url ?? "");
-const key = allowed ? urlKey(tab.url) : null;
+const keys = allowed ? keysFor(tab.url) : []; // this page, then each "everything under" address above it (key.js)
+let key = keys[0] ?? null; // where Save and Reset write: the choice in "Applies to", "This page" first
 const area = await namesArea(); // local, or sync when this computer syncs (area.js)
-let savedEntry = null; // what storage holds for this page, already checked by parseEntry (icons.js)
+let saved = {}; // what storage holds for each of `keys`
+let savedEntry = null; // what storage holds for `key`, already checked by parseEntry (icons.js)
 
 function error(text) {
   $("note").textContent = text;
@@ -17,12 +19,45 @@ function error(text) {
 
 if (!allowed) {
   error("This page can't be renamed.");
-  for (const id of ["name", "save", "reset", "iconbtn"]) $(id).disabled = true;
+  for (const id of ["name", "scopebtn", "save", "reset", "iconbtn"]) $(id).disabled = true;
 } else {
-  const saved = await chrome.storage[area].get(key);
+  // Opens on "This page" even under a folder name (user, 2026-12-03): a name typed here is for this page and beats the folder's.
+  saved = await chrome.storage[area].get(keys);
   savedEntry = parseEntry(saved[key]); // a plain name or { name, icon, color }; anything invalid reads as nothing saved
   input.value = savedEntry?.name || tab.title || "";
   input.select();
+  drawScopes();
+}
+
+// "Applies to": this page or a folder above it. A folder by its last part ("…/repo/*"): a whole address gets cut short right where
+// the folders differ; the whole one shows on hover. A choice that has a name saved shows it, so a folder name is never a surprise.
+function drawScopes() {
+  const labelOf = (k, i) => !i ? "This page" : i === keys.length - 1 ? k.replace(/^[a-z]+:\/\/\/?/, "") : `…/${k.split("/").at(-2)}/*`;
+  $("scope").replaceChildren(...keys.map((k, i) => {
+    // Picking closes the list, like a dropdown; focus goes back to the row, since a closed list can't hold it.
+    const b = radio(labelOf(k, i), k === key, () => { choose(k); setOpen("scopebtn", false); $("scopebtn").focus(); });
+    b.title = i ? k.replace(/^[a-z]+:\/\/\/?/, "") : labelOf(k, i);
+    const entry = parseEntry(saved[k]);
+    const txt = Object.assign(document.createElement("span"), { className: "txt" });
+    txt.append(Object.assign(document.createElement("span"), { textContent: labelOf(k, i) }));
+    if (entry) txt.append(Object.assign(document.createElement("span"), { className: "has", textContent: entry.name || "Icon only" }));
+    b.append(Object.assign(document.createElement("span"), { className: "dot" }), txt);
+    return b;
+  }));
+  $("scopecur").textContent = labelOf(key, keys.indexOf(key));
+  $("reset").disabled = !savedEntry; // Reset removes only the chosen one's name; nothing saved there, nothing to reset
+}
+
+// A choice with a saved name brings it (and its icon) into the popup, so it can be changed or reset; otherwise what is typed stays.
+function choose(k) {
+  key = k;
+  savedEntry = parseEntry(saved[k]);
+  if (savedEntry) {
+    if (savedEntry.name) input.value = savedEntry.name;
+    pick = { icon: savedEntry.icon, color: savedEntry.color ?? pick.color };
+    drawPicker();
+  }
+  drawScopes();
 }
 
 // Open tabs of this page pick the change up through storage.onChanged.
@@ -32,6 +67,7 @@ async function save() {
   // An untouched title is not a chosen name: with only an icon picked, the site keeps control of its own title.
   if (!savedEntry?.name && name === (tab.title ?? "")) name = "";
   const value = pick.icon ? { name, icon: pick.icon, color: pick.color } : name;
+  // A name saved closer to this page keeps winning here (user, 2026-12-03): a folder name never removes or replaces it.
   if (name || pick.icon) {
     // The same limits with sync off too (area.js), so turning sync on never fails for size.
     const problem = refuseSave(namesOf(await chrome.storage[area].get(null)), key, value);
@@ -42,7 +78,7 @@ async function save() {
 }
 
 async function reset() {
-  await chrome.storage[area].remove(key); // name and icon both: the tab shows the site's own again
+  await chrome.storage[area].remove(key); // name and icon both, of the chosen one: the tab shows the next name that applies, or the site's own
   window.close();
 }
 
@@ -99,12 +135,20 @@ function drawPicker() {
   $("curtext").hidden = Boolean(href);
 }
 
-$("iconbtn").addEventListener("click", () => {
-  const open = !$("picker").classList.contains("open");
-  $("picker").classList.toggle("open", open);
-  $("picker").inert = !open; // closed controls must not take focus
-  $("iconbtn").setAttribute("aria-expanded", String(open));
-});
+// The two rows that slide open (Applies to, Tab icon): one open at a time, so the popup stays short.
+const PANELS = { scopebtn: "scopes", iconbtn: "picker" };
+function setOpen(btn, open) {
+  $(PANELS[btn]).classList.toggle("open", open);
+  $(PANELS[btn]).inert = !open; // closed controls must not take focus
+  $(btn).setAttribute("aria-expanded", String(open));
+}
+for (const btn of Object.keys(PANELS)) {
+  $(btn).addEventListener("click", () => {
+    const open = !$(PANELS[btn]).classList.contains("open");
+    for (const other of Object.keys(PANELS)) if (other !== btn) setOpen(other, false);
+    setOpen(btn, open);
+  });
+}
 drawPicker();
 
 // The list page (options.html) shows and removes every saved name; the number here is how many there are.

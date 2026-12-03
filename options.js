@@ -19,7 +19,7 @@ async function load() {
   rows = Object.entries(all)
     .map(([key, value]) => ({ key, entry: parseEntry(value) }))
     .filter((r) => r.entry)
-    .map(({ key, entry }) => ({ key, name: entry.name, icon: entry.icon && faviconHref(entry.icon, entry.color) }))
+    .map(({ key, entry }) => ({ key, entry, name: entry.name, icon: entry.icon && faviconHref(entry.icon, entry.color) }))
     .sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key) || a.key.localeCompare(b.key));
   render();
 }
@@ -34,6 +34,7 @@ function render() {
 
   // Built with createElement and textContent only: names and addresses come from the web and are never parsed as HTML.
   $("list").replaceChildren(...shown.map((r) => {
+    if (editing?.key === r.key) return editRow(r);
     const li = document.createElement("li");
     const text = document.createElement("div");
     text.className = "text";
@@ -45,13 +46,82 @@ function render() {
     const remove = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Remove" });
     remove.setAttribute("aria-label", `Remove ${label}`);
     remove.addEventListener("click", () => chrome.storage[area].remove(r.key)); // the list reloads through onChanged
+    const edit = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Edit" });
+    edit.setAttribute("aria-label", `Edit ${label}`);
+    edit.addEventListener("click", () => {
+      editing = { key: r.key, name: r.name, addr: r.key };
+      render();
+      $("list").querySelector(".edit .field")?.focus();
+    });
     if (r.icon) {
       const img = Object.assign(document.createElement("img"), { className: "ico", alt: "", src: r.icon });
       li.append(img);
     }
-    li.append(text, remove);
+    li.append(text, edit, remove);
     return li;
   }));
+}
+
+// Edit a saved name and its address (user, 2026-12-03): two fields in place of the row; Enter saves, Escape cancels. What is typed
+// lives in `editing`, so a reload of the list (a change from another tab or computer) keeps it.
+let editing = null; // { key, name, addr } of the row being edited
+
+function editRow(r) {
+  const li = document.createElement("li");
+  li.className = "edit";
+  const fields = Object.assign(document.createElement("div"), { className: "text" });
+  const field = (prop, label, placeholder) => {
+    const f = Object.assign(document.createElement("input"), { className: "field", value: editing[prop], placeholder, spellcheck: false });
+    f.setAttribute("aria-label", label);
+    f.addEventListener("input", () => { editing[prop] = f.value; });
+    f.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveEdit(r);
+      if (e.key === "Escape") { editing = null; note(""); render(); }
+    });
+    return f;
+  };
+  fields.append(field("name", "Name", r.entry.icon ? "No name (icon only)" : "Tab name"),
+    field("addr", "Address", "https://example.com/page, or …/folder/* for every page under it"));
+  const cancel = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Cancel" });
+  cancel.addEventListener("click", () => { editing = null; note(""); render(); });
+  const save = Object.assign(document.createElement("button"), { className: "btn primary", type: "button", textContent: "Save" });
+  save.addEventListener("click", () => saveEdit(r));
+  const buttons = Object.assign(document.createElement("div"), { className: "buttons" });
+  buttons.append(cancel, save);
+  li.append(fields, buttons);
+  return li;
+}
+
+// The key for a typed address, the same way the popup makes it (key.js), or null. A folder ends in "/*"; without a scheme it is https.
+function keyOf(typed) {
+  let text = typed.trim();
+  if (!/^[a-z]+:/i.test(text)) text = `https://${text}`;
+  const folder = text.endsWith("/*");
+  let u;
+  try { u = new URL(folder ? text.slice(0, -1) : text); } catch { return null; }
+  if (!/^(https?|file):$/.test(u.protocol) || (u.protocol !== "file:" && !u.host)) return null;
+  if (!folder) return urlKey(u.href);
+  const parts = u.pathname.split("/").filter(Boolean);
+  return `${u.protocol}//${u.host}/${parts.map((p) => `${p}/`).join("")}*`; // as keysFor builds it, so it matches
+}
+
+async function saveEdit(r) {
+  const key = keyOf(editing.addr);
+  if (!key) return note("That isn't a web address.", true);
+  const name = editing.name.trim();
+  if (!name && !r.entry.icon) return note("Type a name, or Remove it.", true);
+  // The icon stays as it was; a plain string when there is only a name (the original format).
+  const value = r.entry.icon ? { name, icon: r.entry.icon, color: r.entry.color } : name;
+  const names = namesOf(await chrome.storage[area].get(null));
+  if (key !== r.key && key in names) return note("That address already has a name. Edit or remove that one.", true);
+  delete names[r.key];
+  const problem = refuseSave(names, key, value);
+  if (problem) return note(problem, true);
+  try { await chrome.storage[area].set({ [key]: value }); } catch (e) { return note(`Not saved: ${e.message}`, true); }
+  if (key !== r.key) await chrome.storage[area].remove(r.key);
+  editing = null;
+  note("");
+  render(); // the list reloads through onChanged too
 }
 
 $("q").addEventListener("input", render);

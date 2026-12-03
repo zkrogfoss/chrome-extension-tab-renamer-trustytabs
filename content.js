@@ -7,14 +7,16 @@ let siteTitle = document.title;
 let ourLink = null;
 const siteLinks = new Set(); // the site's own icon links, taken out while ours is shown and put back on Reset
 
+let ourTitle = null; // the last title we set: never taken for the site's own when one saved name replaces another
+
 function apply() {
   if (!wanted) {
     siteTitle = document.title;
     return;
   }
   if (document.title === wanted) return;
-  siteTitle = document.title; // the site's latest own title, restored on Reset
-  document.title = wanted;
+  if (document.title !== ourTitle) siteTitle = document.title; // the site's latest own title, restored on Reset
+  document.title = ourTitle = wanted;
 }
 
 // Browsers pick among several icon links in ways that differ, so ours is the only one while it is active.
@@ -56,20 +58,33 @@ function show(value) {
 }
 
 let area = "local"; // where the names live on this computer (area.js), read again whenever the page changes
+let keys = []; // every key that can name this page, most specific first (keysFor in key.js): the first one saved wins
+
+async function resolve() {
+  const k = key;
+  area = await namesArea();
+  const saved = await chrome.storage[area].get(keys);
+  if (k !== key) return;
+  // Name and icon each from the closest entry that has one: an icon-only page keeps its folder's name, and the other way round.
+  const entries = keys.map((x) => parseEntry(saved[x])).filter(Boolean);
+  const named = entries.find((e) => e.name);
+  const iconed = entries.find((e) => e.icon);
+  show(named || iconed ? { name: named?.name ?? "", icon: iconed?.icon, color: iconed?.color } : undefined);
+}
 
 // Sites like YouTube change page without reloading, so the key is re-checked on every change.
 async function sync() {
   const k = urlKey(location.href);
   if (k === key) return;
   key = k;
-  area = await namesArea();
-  const saved = await chrome.storage[area].get(k);
-  if (k === key) show(saved[k]);
+  keys = keysFor(location.href);
+  await resolve();
 }
 
 chrome.storage.onChanged.addListener((changes, changed) => {
   if (changed === "local" && SYNC_KEY in changes) { key = null; sync(); return; } // sync turned on or off: read the name from the other place
-  if (changed === area && key in changes) show(changes[key].newValue);
+  // A removed page name can uncover an "everything under" name, so read all of them again, not just the changed one.
+  if (changed === area && keys.some((k) => k in changes)) resolve();
 });
 
 // Sites rewrite their own title (unread counts, players) and icon links; put ours back each time.

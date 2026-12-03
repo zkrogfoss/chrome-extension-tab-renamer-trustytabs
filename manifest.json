@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvbGP7nL1lmEIj8WcCE4gauAjzhBz2c9/LPuzGM0aAnp0mTgFfj2F7Y1mFa8S1AJgGWminpo069t08tv9a35DwhSHOxnaUYAAt45PRJdAUmUv6gQucpoQdOAaAuVQPN2ZegeFgUcX+Xn004nHQX8IzjsBPxTb1PjsBxahy6phOFkxBTJq8BIDMRKX/WupktCdHYIwwEhgna8bw3BqUAX9ecXZm7F2texQsgqUgF6TPs1cbLHtCdG+nduCKXx4GVBH1RpuU754CFbvDJ8q4dwHJXOiMmjmItn9VGE1lZkMTvnjVWmr4iA/Hf2nleN35SWpPKePjxnG6KZJNCIz1SemkQIDAQAB",
   "name": "TrustyTabs – Tab Renamer",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Rename any tab. Every tab of the same page gets the name, even after a reload.",
   "permissions": ["storage", "activeTab"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },

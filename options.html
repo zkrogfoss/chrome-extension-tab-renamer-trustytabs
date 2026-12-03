@@ -26,6 +26,13 @@
   .name { font-weight: 600; }
   .addr { color: var(--muted); font-size: 11px; }
   #list .btn { flex: none; padding: 5px 10px; font-size: 11px; }
+  /* A row being edited (user's pick: Edit button): name and address fields, Cancel and Save beside them. No side padding: a
+     field's box starts on the row's edge, so its text (12px in) starts where the names do. */
+  #list li.edit { align-items: flex-start; padding: 8px 0; }
+  #list li.edit:hover { background: none; }
+  #list li.edit .text { display: grid; gap: 6px; }
+  #list li.edit .field { font-size: 13px; }
+  #list li.edit .buttons { display: grid; gap: 6px; }
   #empty { margin: 8px 0; color: var(--muted); }
   /* The sync switch (user, 2026-12-03: on this page, above the list it syncs); text 12px in, like the count and the names. */
   #sync-row { padding: 4px 12px 0; }
@@ -59,6 +66,7 @@
   <p id="count" role="status"></p>
   <ul id="list"></ul>
   <p id="empty" hidden>No saved names yet. Rename a tab and it shows up here.</p>
+  <script src="key.js"></script>
   <script src="icons.js"></script>
   <script src="area.js"></script>
   <script type="module" src="options.js"></script>
