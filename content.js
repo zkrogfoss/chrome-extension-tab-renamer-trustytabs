@@ -55,17 +55,21 @@ function show(value) {
   else if (hadIcon) restoreIcon();
 }
 
+let area = "local"; // where the names live on this computer (area.js), read again whenever the page changes
+
 // Sites like YouTube change page without reloading, so the key is re-checked on every change.
 async function sync() {
   const k = urlKey(location.href);
   if (k === key) return;
   key = k;
-  const saved = await chrome.storage.local.get(k);
+  area = await namesArea();
+  const saved = await chrome.storage[area].get(k);
   if (k === key) show(saved[k]);
 }
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && key in changes) show(changes[key].newValue);
+chrome.storage.onChanged.addListener((changes, changed) => {
+  if (changed === "local" && SYNC_KEY in changes) { key = null; sync(); return; } // sync turned on or off: read the name from the other place
+  if (changed === area && key in changes) show(changes[key].newValue);
 });
 
 // Sites rewrite their own title (unread counts, players) and icon links; put ours back each time.

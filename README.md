@@ -15,6 +15,9 @@ Give any browser tab a name you'll recognise. The name stays after a reload, and
 - Type a name and press **Enter**.
 - **Tab icon** (optional): pick an icon, then a colour, and press **Save**. The icons are drawn by the extension itself; nothing is downloaded or uploaded. "Site's own icon" leaves the site's icon alone.
 - **Reset** brings the original title and icon back.
+- **Saved names** at the bottom of the popup lists every name, to search and remove.
+- **Sync via Chrome sync (your Google account)** on the Saved names page: off by default. Turn it on in each browser where you are signed in to Chrome with the same Google account (and Chrome sync is on), and your names and icons follow you. The first time, this computer's names are added to what is already synced (a page named on both keeps the synced name). Turning it off copies the synced names to this computer and stops following.
+- Limits: 500 names, within the space Chrome sync gives an extension (about 100 KB). They hold with sync off too, so turning sync on never fails for size.
 - **Shortcut** at the bottom of the popup opens the browser's shortcut settings, where you can change the keys.
 - The moon/sun button switches between light and dark.
 
@@ -24,9 +27,9 @@ The address without its `#hash`, tracking parameters (`utm_*`, `fbclid`, `gclid`
 
 ## Privacy
 
-No network access, no analytics. Saved in the browser's local extension storage, and only there: for each page you changed, its address, the name you gave it, and the id of the icon and colour you picked (for example `star` and `teal`). The extension runs on every page only to put your saved name and icon back on the tab. While a tab icon is active, the site's own icon link is taken out of the page and put back on Reset.
+No network access, no analytics, no server. Saved in the browser's local extension storage (or, only with **Sync via Chrome sync** on, in Chrome sync, which Chrome carries through your Google account to your other signed-in browsers), plus whether sync is on for this computer: for each page you changed, its address, the name you gave it, and the id of the icon and colour you picked (for example `star` and `teal`). The extension runs on every page only to put your saved name and icon back on the tab. While a tab icon is active, the site's own icon link is taken out of the page and put back on Reset.
 
-Permissions: `storage` keeps the names and icons; `activeTab` lets the popup read the current tab's address and title when you click the icon.
+Permissions: `storage` keeps the names and icons (and syncs them when you turn sync on); `activeTab` lets the popup read the current tab's address and title when you click the icon.
 
 ## Files
 
@@ -36,8 +39,9 @@ Permissions: `storage` keeps the names and icons; `activeTab` lets the popup rea
 | `key.js` | Turns an address into the "same page" key |
 | `content.js` | Keeps the saved name and icon on the tab, also when the site changes its own title or icon |
 | `icons.js` | The fixed list of icons and colours, and the check of what storage holds |
+| `area.js` | Optional sync: where the names live (local or Chrome sync), and the limits |
 | `popup.html`, `popup.js` | The rename box and the icon picker |
-| `options.html`, `options.js` | "Saved names": list, search and remove |
+| `options.html`, `options.js` | "Saved names": list, search, remove, and the sync switch |
 | `popup.css`, `theme.js` | Shared look, light/dark toggle |
 
 ## License

@@ -6,15 +6,20 @@ const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 // Chrome blocks extensions on its own pages (chrome://, the Web Store).
 const allowed = /^(https?|file):/.test(tab.url ?? "");
 const key = allowed ? urlKey(tab.url) : null;
+const area = await namesArea(); // local, or sync when this computer syncs (area.js)
 let savedEntry = null; // what storage holds for this page, already checked by parseEntry (icons.js)
 
-if (!allowed) {
-  $("note").textContent = "This page can't be renamed.";
+function error(text) {
+  $("note").textContent = text;
   $("note").className = "err"; // the shared popup.css shows only errors in red
   $("note").hidden = false;
+}
+
+if (!allowed) {
+  error("This page can't be renamed.");
   for (const id of ["name", "save", "reset", "iconbtn"]) $(id).disabled = true;
 } else {
-  const saved = await chrome.storage.local.get(key);
+  const saved = await chrome.storage[area].get(key);
   savedEntry = parseEntry(saved[key]); // a plain name or { name, icon, color }; anything invalid reads as nothing saved
   input.value = savedEntry?.name || tab.title || "";
   input.select();
@@ -27,13 +32,17 @@ async function save() {
   // An untouched title is not a chosen name: with only an icon picked, the site keeps control of its own title.
   if (!savedEntry?.name && name === (tab.title ?? "")) name = "";
   const value = pick.icon ? { name, icon: pick.icon, color: pick.color } : name;
-  if (name || pick.icon) await chrome.storage.local.set({ [key]: value });
-  else await chrome.storage.local.remove(key);
+  if (name || pick.icon) {
+    // The same limits with sync off too (area.js), so turning sync on never fails for size.
+    const problem = refuseSave(namesOf(await chrome.storage[area].get(null)), key, value);
+    if (problem) return error(problem);
+    try { await chrome.storage[area].set({ [key]: value }); } catch (e) { return error(`Not saved: ${e.message}`); }
+  } else await chrome.storage[area].remove(key);
   window.close();
 }
 
 async function reset() {
-  await chrome.storage.local.remove(key); // name and icon both: the tab shows the site's own again
+  await chrome.storage[area].remove(key); // name and icon both: the tab shows the site's own again
   window.close();
 }
 
@@ -99,7 +108,7 @@ $("iconbtn").addEventListener("click", () => {
 drawPicker();
 
 // The list page (options.html) shows and removes every saved name; the number here is how many there are.
-const count = Object.keys(await chrome.storage.local.get(null)).length;
+const count = Object.keys(namesOf(await chrome.storage[area].get(null))).length; // names only: not the sync switch
 $("saved").textContent = count ? `Saved names (${count})` : "Saved names";
 $("saved").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();

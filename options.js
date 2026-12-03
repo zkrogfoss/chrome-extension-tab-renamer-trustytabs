@@ -1,11 +1,19 @@
-// Lists every saved name (storage holds "page address -> name") and removes them. Sends nothing anywhere.
+// Lists every saved name (storage holds "page address -> name") and removes them; the sync switch (area.js). Sends nothing anywhere.
 const $ = (id) => document.getElementById(id);
 let rows = [];
+let area = "local"; // where the names live on this computer: local, or sync with the switch on
 
 const plural = (n) => `${n} saved name${n === 1 ? "" : "s"}`;
 
+function note(text, isErr = false) {
+  $("note").textContent = text;
+  $("note").className = isErr ? "err" : "";
+}
+
 async function load() {
-  const all = await chrome.storage.local.get(null);
+  area = await namesArea();
+  $("syncOn").checked = area === "sync";
+  const all = await chrome.storage[area].get(null);
   // parseEntry (icons.js) accepts a plain name or { name, icon, color } with icon and colour from our fixed lists;
   // anything else in storage is ignored, never shown or trusted. An icon without a name is listed by its address.
   rows = Object.entries(all)
@@ -36,7 +44,7 @@ function render() {
     text.append(name, addr);
     const remove = Object.assign(document.createElement("button"), { className: "btn", type: "button", textContent: "Remove" });
     remove.setAttribute("aria-label", `Remove ${label}`);
-    remove.addEventListener("click", () => chrome.storage.local.remove(r.key)); // the list reloads through onChanged
+    remove.addEventListener("click", () => chrome.storage[area].remove(r.key)); // the list reloads through onChanged
     if (r.icon) {
       const img = Object.assign(document.createElement("img"), { className: "ico", alt: "", src: r.icon });
       li.append(img);
@@ -49,9 +57,29 @@ function render() {
 $("q").addEventListener("input", render);
 $("clear").addEventListener("click", () => {
   if (!rows.length || !confirm(`Remove all ${plural(rows.length)}? Open tabs get their own titles back.`)) return;
-  chrome.storage.local.remove(rows.map((r) => r.key)); // only the names listed here, not everything in storage
+  chrome.storage[area].remove(rows.map((r) => r.key)); // only the names listed here, not everything in storage
 });
-// Names saved or removed anywhere (the popup, another tab of this page) show up here without a reload.
-chrome.storage.onChanged.addListener((_changes, area) => { if (area === "local") load(); });
+// Names saved or removed anywhere (the popup, another tab of this page, another computer) show up here without a reload.
+chrome.storage.onChanged.addListener((changes, changed) => { if (changed === area || (changed === "local" && SYNC_KEY in changes)) load(); });
+
+// Turning sync on adds this computer's names to what sync already holds (a page named on both keeps the synced name); refused, and
+// nothing changes, when the result would not fit. Off: the synced names are copied here, so this computer keeps them; sync keeps
+// them for the other computers.
+$("syncOn").addEventListener("change", async () => {
+  const on = $("syncOn").checked;
+  const refuse = (text) => { $("syncOn").checked = !on; note(text, true); };
+  try {
+    const synced = namesOf(await chrome.storage.sync.get(null));
+    if (on) {
+      const local = namesOf(await chrome.storage.local.get(null));
+      const add = Object.fromEntries(Object.entries(local).filter(([k]) => !(k in synced)));
+      const problem = wontFit({ ...synced, ...add });
+      if (problem) return refuse(problem);
+      if (Object.keys(add).length) await chrome.storage.sync.set(add);
+    } else if (Object.keys(synced).length) await chrome.storage.local.set(synced);
+  } catch (e) { return refuse(`Sync isn't available: ${e.message}`); }
+  await chrome.storage.local.set({ [SYNC_KEY]: on }); // the list reloads through onChanged, and open tabs read from the new place
+  note(on ? "Syncing with your other computers." : "Sync is off on this computer. Your names stay here.");
+});
 
 load();
