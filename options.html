@@ -30,6 +30,9 @@
   /* The sync switch (user, 2026-12-03: on this page, above the list it syncs); text 12px in, like the count and the names. */
   #sync-row { padding: 4px 12px 0; }
   #note { padding-left: 12px; }
+  /* Backup and moving between browsers (user, 2026-12-03: "same manual export/import" as TrustyGroups): two buttons side by side. */
+  .actions { display: flex; gap: 8px; }
+  .actions .btn { flex: 1; }
 </style>
 </head>
 <body>
@@ -43,6 +46,11 @@
   <label id="sync-row" for="syncOn">Sync via Chrome sync (your Google account)
     <span class="switch"><input id="syncOn" type="checkbox" role="switch"><span class="track"></span></span>
   </label>
+  <div class="actions">
+    <button class="btn" id="export" type="button">Export names</button>
+    <button class="btn" id="import" type="button">Import names</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
   <p id="note" role="status"></p>
   <div id="tools">
     <input id="q" class="field" type="search" placeholder="Search names and addresses" aria-label="Search saved names" spellcheck="false">

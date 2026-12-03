@@ -16,6 +16,7 @@ Give any browser tab a name you'll recognise. The name stays after a reload, and
 - **Tab icon** (optional): pick an icon, then a colour, and press **Save**. The icons are drawn by the extension itself; nothing is downloaded or uploaded. "Site's own icon" leaves the site's icon alone.
 - **Reset** brings the original title and icon back.
 - **Saved names** at the bottom of the popup lists every name, to search and remove.
+- **Export names** on the Saved names page saves `trustytabs.json`; **Import names** reads such a file and only adds: a page that already has a name keeps it. The file holds your page addresses, so treat it like your bookmarks.
 - **Sync via Chrome sync (your Google account)** on the Saved names page: off by default. Turn it on in each browser where you are signed in to Chrome with the same Google account (and Chrome sync is on), and your names and icons follow you. The first time, this computer's names are added to what is already synced (a page named on both keeps the synced name). Turning it off copies the synced names to this computer and stops following.
 - Limits: 500 names, within the space Chrome sync gives an extension (about 100 KB). They hold with sync off too, so turning sync on never fails for size.
 - **Shortcut** at the bottom of the popup opens the browser's shortcut settings, where you can change the keys.
@@ -41,7 +42,7 @@ Permissions: `storage` keeps the names and icons (and syncs them when you turn s
 | `icons.js` | The fixed list of icons and colours, and the check of what storage holds |
 | `area.js` | Optional sync: where the names live (local or Chrome sync), and the limits |
 | `popup.html`, `popup.js` | The rename box and the icon picker |
-| `options.html`, `options.js` | "Saved names": list, search, remove, and the sync switch |
+| `options.html`, `options.js` | "Saved names": list, search, remove, export and import, and the sync switch |
 | `popup.css`, `theme.js` | Shared look, light/dark toggle |
 
 ## License

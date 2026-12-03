@@ -62,6 +62,40 @@ $("clear").addEventListener("click", () => {
 // Names saved or removed anywhere (the popup, another tab of this page, another computer) show up here without a reload.
 chrome.storage.onChanged.addListener((changes, changed) => { if (changed === area || (changed === "local" && SYNC_KEY in changes)) load(); });
 
+// Export / import (user, 2026-12-03): one JSON file { app, version, names: { page address: entry } }. Import only adds: a page that
+// already has a name keeps it. A bare { page address: entry } object (what storage itself holds) is read too. No new permission.
+$("export").addEventListener("click", async () => {
+  const names = namesOf(await chrome.storage[area].get(null));
+  const text = JSON.stringify({ app: "TrustyTabs", version: 1, names }, null, 2);
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: "trustytabs.json" }).click(); // to the downloads folder
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("import").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const [file] = $("file").files;
+  $("file").value = ""; // so the same file can be picked again
+  if (!file) return;
+  const bad = () => note("That file isn't a TrustyTabs export.", true);
+  if (file.size > 5_000_000) return bad(); // a real export is a few KB
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return bad(); }
+  const raw = data?.app === "TrustyTabs" ? data.names : data;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return bad();
+  // Only real page addresses with an entry parseEntry accepts: anything else in the file is ignored.
+  const incoming = Object.fromEntries(Object.entries(namesOf(raw)).filter(([k]) => /^(https?|file):/.test(k)));
+  if (!Object.keys(incoming).length) return bad();
+  const current = namesOf(await chrome.storage[area].get(null));
+  const add = Object.fromEntries(Object.entries(incoming).filter(([k]) => !(k in current)));
+  if (!Object.keys(add).length) return note("Nothing new in that file.");
+  const problem = wontFit({ ...current, ...add });
+  if (problem) return note(problem, true);
+  try { await chrome.storage[area].set(add); } catch (e) { return note(`Not imported: ${e.message}`, true); }
+  const n = Object.keys(add).length;
+  note(`Imported ${n} name${n === 1 ? "" : "s"}.`); // the list reloads through onChanged
+});
+
 // Turning sync on adds this computer's names to what sync already holds (a page named on both keeps the synced name); refused, and
 // nothing changes, when the result would not fit. Off: the synced names are copied here, so this computer keeps them; sync keeps
 // them for the other computers.
